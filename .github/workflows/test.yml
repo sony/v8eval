@@ -40,6 +40,7 @@ jobs:
           ruby-version: 4.0.10
       - name: Install SWIG and GoogleTest
         run: |
+          brew update
           brew install swig googletest
           swig -version | grep 'SWIG Version 4.5.1'
           python -m pip install --upgrade pip setuptools
