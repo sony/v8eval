@@ -24,6 +24,7 @@ set(v8eval-linklibs
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     set(v8eval-linklibs
         ${v8eval-linklibs}
+        atomic
         dl
         rt
     )

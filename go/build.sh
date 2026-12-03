@@ -9,7 +9,7 @@ V8EVAL_LIBRARY_PATH="-L${V8EVAL_ROOT}/build -L${V8_OUT}"
 
 V8EVAL_LIBRARIES="-lv8eval_go -lv8eval -lv8_monolith"
 if [ `uname` = "Linux" ] ; then
-  V8EVAL_LIBRARIES="${V8EVAL_LIBRARIES} -ldl -lpthread -lrt -fuse-ld=lld"
+  V8EVAL_LIBRARIES="${V8EVAL_LIBRARIES} -latomic -ldl -lpthread -lrt -fuse-ld=lld"
 fi
 
 V8EVAL_CFLAGS="-std=c++20"

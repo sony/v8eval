@@ -43,7 +43,7 @@ if platform == 'darwin':
 
 # libv8_monolith.a holds CREL relocations on Linux, which only lld reads.
 if platform == 'linux' or platform == 'linux2':
-    libraries += ['dl', 'pthread', 'rt', 'stdc++']
+    libraries += ['atomic', 'dl', 'pthread', 'rt', 'stdc++']
     extra_link_args += ['-fuse-ld=lld']
 
 v8eval_module = Extension(

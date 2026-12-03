@@ -50,7 +50,7 @@ end
 
 # libv8_monolith.a holds CREL relocations on Linux, which only lld reads.
 if RUBY_PLATFORM =~ /linux/
-  $LDFLAGS << ' -ldl -lpthread -lrt -lstdc++ -fuse-ld=lld'
+  $LDFLAGS << ' -latomic -ldl -lpthread -lrt -lstdc++ -fuse-ld=lld'
 end
 
 create_makefile('v8eval/v8eval')
