@@ -9,7 +9,9 @@
 
 namespace v8eval {
 
-static std::unique_ptr<v8::Platform> platform;
+// A raw pointer rather than a static std::unique_ptr: dispose() may run from
+// another static destructor, and the platform must outlive it.
+static v8::Platform* platform = nullptr;
 
 void set_flags(const std::string& flags) {
   v8::V8::SetFlagsFromString(flags.c_str(), static_cast<int>(flags.length()));
@@ -20,8 +22,8 @@ bool initialize() {
     return false;
   }
 
-  platform = v8::platform::NewDefaultPlatform();
-  v8::V8::InitializePlatform(platform.get());
+  platform = v8::platform::NewDefaultPlatform().release();
+  v8::V8::InitializePlatform(platform);
 
   return v8::V8::Initialize();
 }
@@ -34,7 +36,8 @@ bool dispose() {
   v8::V8::Dispose();
 
   v8::V8::DisposePlatform();
-  platform.reset();
+  delete platform;
+  platform = nullptr;
 
   return true;
 }
