@@ -1,5 +1,4 @@
 include build.sh
-include python/bin/python
 include CMakeLists.txt
 include LICENSE
 include README.md

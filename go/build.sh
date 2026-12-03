@@ -6,27 +6,17 @@ V8EVAL_INCLUDE_PATH="-I${V8EVAL_ROOT}/v8/include"
 
 V8_OUT=${V8EVAL_ROOT}/v8/out.gn/x64.release/obj
 V8EVAL_LIBRARY_PATH="-L${V8EVAL_ROOT}/build -L${V8_OUT}"
+
+V8EVAL_LIBRARIES="-lv8eval_go -lv8eval -lv8_monolith"
 if [ `uname` = "Linux" ] ; then
-  V8EVAL_LIBRARY_PATH="${V8EVAL_LIBRARY_PATH} -L${V8_OUT}/buildtools/third_party/libc++"
-  V8EVAL_LIBRARY_PATH="${V8EVAL_LIBRARY_PATH} -L${V8_OUT}/buildtools/third_party/libc++abi"
+  V8EVAL_LIBRARIES="${V8EVAL_LIBRARIES} -ldl -lpthread -lrt -fuse-ld=lld"
 fi
 
-V8EVAL_LIBRARIES="-lv8eval_go -lv8eval -lv8_libplatform -lv8_base -lv8_libbase -lv8_libsampler -lv8_init -lv8_initializers -lv8_nosnapshot -ltorque_generated_initializers"
-if [ `uname` = "Linux" ] ; then
-  V8EVAL_LIBRARIES="${V8EVAL_LIBRARIES} -ldl -lpthread -lrt -lc++ -lc++abi"
-fi
-
-V8EVAL_CFLAGS="-std=c++14"
-if [ `uname` = "Linux" ] ; then
-  V8EVAL_CFLAGS="${V8EVAL_CFLAGS} -isystem ${V8EVAL_ROOT}/v8/buildtools/third_party/libc++/trunk/include"
-  V8EVAL_CFLAGS="${V8EVAL_CFLAGS} -isystem ${V8EVAL_ROOT}/v8/buildtools/third_party/libc++abi/trunk/include"
-fi
+V8EVAL_CFLAGS="-std=c++20"
 
 if [ `uname` = "Linux" ] ; then
   export CC=${V8EVAL_ROOT}/v8/third_party/llvm-build/Release+Asserts/bin/clang
   export CXX=${V8EVAL_ROOT}/v8/third_party/llvm-build/Release+Asserts/bin/clang++
-  export CXX="${CXX} -nostdinc++"
-  export PATH=${V8EVAL_ROOT}/v8/third_party/binutils/Linux_x64/Release/bin:${PATH}
 fi
 
 CGO_FLAGS="// #cgo CXXFLAGS: ${V8EVAL_CFLAGS} ${V8EVAL_INCLUDE_PATH}\n// #cgo LDFLAGS: ${V8EVAL_LIBRARY_PATH} ${V8EVAL_LIBRARIES}"

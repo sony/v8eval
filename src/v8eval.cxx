@@ -3,12 +3,13 @@
 #include <cassert>
 #include <cstdlib>
 #include <cstring>
+#include <memory>
 
 #include "libplatform/libplatform.h"
 
 namespace v8eval {
 
-static v8::Platform* platform = nullptr;
+static std::unique_ptr<v8::Platform> platform;
 
 void set_flags(const std::string& flags) {
   v8::V8::SetFlagsFromString(flags.c_str(), static_cast<int>(flags.length()));
@@ -19,8 +20,8 @@ bool initialize() {
     return false;
   }
 
-  platform = v8::platform::CreateDefaultPlatform();
-  v8::V8::InitializePlatform(platform);
+  platform = v8::platform::NewDefaultPlatform();
+  v8::V8::InitializePlatform(platform.get());
 
   return v8::V8::Initialize();
 }
@@ -32,17 +33,16 @@ bool dispose() {
 
   v8::V8::Dispose();
 
-  v8::V8::ShutdownPlatform();
-  delete platform;
-  platform = nullptr;
+  v8::V8::DisposePlatform();
+  platform.reset();
 
   return true;
 }
 
 _V8::_V8() {
   v8::Isolate::CreateParams create_params;
-  create_params.array_buffer_allocator =
-      v8::ArrayBuffer::Allocator::NewDefaultAllocator();
+  allocator_.reset(v8::ArrayBuffer::Allocator::NewDefaultAllocator());
+  create_params.array_buffer_allocator = allocator_.get();
   isolate_ = v8::Isolate::New(create_params);
 
   v8::Locker locker(isolate_);
@@ -53,12 +53,16 @@ _V8::_V8() {
 }
 
 _V8::~_V8() {
+  {
+    v8::Locker locker(isolate_);
+    context_.Reset();
+  }
   isolate_->Dispose();
 }
 
 v8::Local<v8::Context> _V8::context() {
-  assert(context_.IsEmpty());
-  return v8::Local<v8::Context>::New(isolate_, context_);
+  assert(!context_.IsEmpty());
+  return context_.Get(isolate_);
 }
 
 v8::Local<v8::Context> _V8::new_context(v8::Local<v8::ObjectTemplate> global_tmpl, v8::Local<v8::Value> global_obj) {
@@ -81,8 +85,8 @@ std::string _V8::to_std_string(v8::Local<v8::Value> value) {
 
 v8::Local<v8::Value> _V8::json_parse(v8::Local<v8::Context> context, v8::Local<v8::String> str) {
   v8::Local<v8::Object> global = context->Global();
-  v8::Local<v8::Object> json = global->Get(context, new_string("JSON")).ToLocalChecked()->ToObject(isolate_);
-  v8::Local<v8::Function> parse = v8::Local<v8::Function>::Cast(json->Get(context, new_string("parse")).ToLocalChecked());
+  v8::Local<v8::Object> json = global->Get(context, new_string("JSON")).ToLocalChecked()->ToObject(context).ToLocalChecked();
+  v8::Local<v8::Function> parse = json->Get(context, new_string("parse")).ToLocalChecked().As<v8::Function>();
 
   v8::Local<v8::Value> result;
   v8::Local<v8::Value> value = str;
@@ -95,14 +99,15 @@ v8::Local<v8::Value> _V8::json_parse(v8::Local<v8::Context> context, v8::Local<v
 
 v8::Local<v8::String> _V8::json_stringify(v8::Local<v8::Context> context, v8::Local<v8::Value> value) {
   v8::Local<v8::Object> global = context->Global();
-  v8::Local<v8::Object> json = global->Get(context, new_string("JSON")).ToLocalChecked()->ToObject(isolate_);
-  v8::Local<v8::Function> stringify = v8::Local<v8::Function>::Cast(json->Get(context, new_string("stringify")).ToLocalChecked());
+  v8::Local<v8::Object> json = global->Get(context, new_string("JSON")).ToLocalChecked()->ToObject(context).ToLocalChecked();
+  v8::Local<v8::Function> stringify = json->Get(context, new_string("stringify")).ToLocalChecked().As<v8::Function>();
 
   v8::Local<v8::Value> result;
-  if (!stringify->Call(context, json, 1, &value).ToLocal(&result)) {
+  v8::Local<v8::String> str;
+  if (!stringify->Call(context, json, 1, &value).ToLocal(&result) || !result->ToString(context).ToLocal(&str)) {
     return new_string("");
   } else {
-    return result->ToString(isolate_);
+    return str;
   }
 }
 
@@ -159,8 +164,8 @@ std::string _V8::call(const std::string& func, const std::string& args) {
     return "TypeError: '" + func + "' is not a function";
   }
 
-  v8::Local<v8::Function> function = v8::Handle<v8::Function>::Cast(result);
-  v8::Local<v8::Function> apply = v8::Handle<v8::Function>::Cast(function->Get(context, new_string("apply")).ToLocalChecked());
+  v8::Local<v8::Function> function = result.As<v8::Function>();
+  v8::Local<v8::Function> apply = function->Get(context, new_string("apply")).ToLocalChecked().As<v8::Function>();
   v8::Local<v8::Value> arguments = json_parse(context, new_string(args.c_str()));
   if (arguments.IsEmpty() || !arguments->IsArray()) {
     return "TypeError: '" + args + "' is not an array";
@@ -174,22 +179,28 @@ std::string _V8::call(const std::string& func, const std::string& args) {
   }
 }
 
+static void set_heap_property(v8::Isolate* isolate, v8::Local<v8::Context> context, v8::Local<v8::Object> obj, const char* name, double value) {
+  v8::Local<v8::String> key = v8::String::NewFromUtf8(isolate, name, v8::NewStringType::kNormal).ToLocalChecked();
+  obj->Set(context, key, v8::Number::New(isolate, value)).Check();
+}
+
 void Heap(const v8::FunctionCallbackInfo<v8::Value>& args) {
   v8::Isolate* isolate = args.GetIsolate();
+  v8::Local<v8::Context> context = isolate->GetCurrentContext();
 
   v8::HeapStatistics s;
   isolate->GetHeapStatistics(&s);
 
   v8::Local<v8::Object> obj = v8::Object::New(isolate);
-  obj->Set(v8::String::NewFromUtf8(isolate, "totalHeapSize"), v8::Number::New(isolate, s.total_heap_size()));
-  obj->Set(v8::String::NewFromUtf8(isolate, "totalHeapSizeExecutable"), v8::Number::New(isolate, s.total_heap_size_executable()));
-  obj->Set(v8::String::NewFromUtf8(isolate, "totalPhysicalSize"), v8::Number::New(isolate, s.total_physical_size()));
-  obj->Set(v8::String::NewFromUtf8(isolate, "totalAvailableSize"), v8::Number::New(isolate, s.total_available_size()));
-  obj->Set(v8::String::NewFromUtf8(isolate, "usedHeapSize"), v8::Number::New(isolate, s.used_heap_size()));
-  obj->Set(v8::String::NewFromUtf8(isolate, "heapSizeLimit"), v8::Number::New(isolate, s.heap_size_limit()));
-  obj->Set(v8::String::NewFromUtf8(isolate, "mallocedMemory"), v8::Number::New(isolate, s.malloced_memory()));
-  obj->Set(v8::String::NewFromUtf8(isolate, "peakMallocedMemory"), v8::Number::New(isolate, s.peak_malloced_memory()));
-  obj->Set(v8::String::NewFromUtf8(isolate, "doesZapGarbage"), v8::Number::New(isolate, s.does_zap_garbage()));
+  set_heap_property(isolate, context, obj, "totalHeapSize", s.total_heap_size());
+  set_heap_property(isolate, context, obj, "totalHeapSizeExecutable", s.total_heap_size_executable());
+  set_heap_property(isolate, context, obj, "totalPhysicalSize", s.total_physical_size());
+  set_heap_property(isolate, context, obj, "totalAvailableSize", s.total_available_size());
+  set_heap_property(isolate, context, obj, "usedHeapSize", s.used_heap_size());
+  set_heap_property(isolate, context, obj, "heapSizeLimit", s.heap_size_limit());
+  set_heap_property(isolate, context, obj, "mallocedMemory", s.malloced_memory());
+  set_heap_property(isolate, context, obj, "peakMallocedMemory", s.peak_malloced_memory());
+  set_heap_property(isolate, context, obj, "doesZapGarbage", s.does_zap_garbage());
 
   args.GetReturnValue().Set(obj);
 }
@@ -203,7 +214,8 @@ void _V8::enable_heap_report() {
   v8::Local<v8::Context> context = this->context();
   v8::Context::Scope context_scope(context);
 
-  context->Global()->Set(new_string("heap"), v8::FunctionTemplate::New(isolate_, Heap)->GetFunction());
+  v8::Local<v8::Function> heap = v8::FunctionTemplate::New(isolate_, Heap)->GetFunction(context).ToLocalChecked();
+  context->Global()->Set(context, new_string("heap"), heap).Check();
 }
 
 }  // namespace v8eval

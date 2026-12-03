@@ -31,13 +31,6 @@ lib_dirs = [
   LIBDIR
 ]
 
-if RUBY_PLATFORM =~ /linux/
-  lib_dirs += [
-    v8_dir + '/out.gn/x64.release/obj/buildtools/third_party/libc++',
-    v8_dir + '/out.gn/x64.release/obj/buildtools/third_party/libc++abi'
-  ]
-end
-
 dir_config('', header_dirs, lib_dirs)
 
 if RUBY_PLATFORM =~ /linux/
@@ -47,20 +40,17 @@ end
 
 $LDFLAGS << ' -lv8eval' +
   ' -lv8eval_ruby' +
-  ' -lv8_libplatform' +
-  ' -lv8_base' +
-  ' -lv8_libbase' +
-  ' -lv8_libsampler' +
-  ' -lv8_init' +
-  ' -lv8_initializers' +
-  ' -lv8_nosnapshot' +
-  ' -ltorque_generated_initializers'
-$CPPFLAGS << ' -O3 -std=c++14 -stdlib=libc++'
+  ' -lv8_monolith'
+$CPPFLAGS << ' -O3 -std=c++20'
 
+if RUBY_PLATFORM =~ /darwin/
+  $LDFLAGS << ' -lc++'
+  $CPPFLAGS << ' -stdlib=libc++'
+end
+
+# libv8_monolith.a holds CREL relocations on Linux, which only lld reads.
 if RUBY_PLATFORM =~ /linux/
-  $LDFLAGS << ' -lrt -lc++ -lc++abi'
-  $CPPFLAGS << ' -isystem' + v8_dir + '/buildtools/third_party/libc++/trunk/include' +
-               ' -isystem' + v8_dir + '/buildtools/third_party/libc++abi/trunk/include'
+  $LDFLAGS << ' -ldl -lpthread -lrt -lstdc++ -fuse-ld=lld'
 end
 
 create_makefile('v8eval/v8eval')

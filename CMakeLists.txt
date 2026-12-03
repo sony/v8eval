@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 2.8)
+cmake_minimum_required(VERSION 3.16)
 
 project(v8eval)
 
@@ -12,24 +12,10 @@ include_directories(
     v8
     v8/include
     src
-    v8/third_party/googletest/src/googletest/include
 )
-
-set(v8eval-linkdirs
-    v8/out.gn/x64.release/obj
-    v8/out.gn/x64.release/obj/third_party/googletest
-)
-
-if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-    set(v8eval-linkdirs
-        ${v8eval-linkdirs}
-        v8/out.gn/x64.release/obj/buildtools/third_party/libc++
-        v8/out.gn/x64.release/obj/buildtools/third_party/libc++abi
-    )
-endif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
 
 link_directories(
-    ${v8eval-linkdirs}
+    ${CMAKE_CURRENT_SOURCE_DIR}/v8/out.gn/x64.release/obj
 )
 
 add_library(v8eval STATIC
@@ -62,7 +48,7 @@ set(v8eval-cflags
     -fvisibility=hidden
     -fvisibility-inlines-hidden
     -gdwarf-2
-    -std=c++14
+    -std=c++20
 )
 
 if(APPLE)
@@ -72,13 +58,9 @@ if(APPLE)
     )
 endif(APPLE)
 
+# libv8_monolith.a holds CREL relocations on Linux, which only lld reads.
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-    set(v8eval-cflags
-        ${v8eval-cflags}
-        -nostdinc++
-        -isystem ${CMAKE_CURRENT_SOURCE_DIR}/v8/buildtools/third_party/libc++/trunk/include
-        -isystem ${CMAKE_CURRENT_SOURCE_DIR}/v8/buildtools/third_party/libc++abi/trunk/include
-    )
+    set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -fuse-ld=lld")
 endif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
 
 string(REPLACE ";" " " v8eval-cflags "${v8eval-cflags}")
