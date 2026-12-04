@@ -6,18 +6,21 @@
 
 namespace {
 
-class V8Eval {
+// V8 is disposed in TearDown, before main returns, because V8's own static
+// objects may already be destroyed when a static destructor runs.
+class V8EvalEnvironment : public ::testing::Environment {
  public:
-  V8Eval() {
+  void SetUp() override {
     v8eval::initialize();
   }
 
-  ~V8Eval() {
+  void TearDown() override {
     v8eval::dispose();
   }
 };
 
-V8Eval v8eval;
+::testing::Environment* const v8eval_environment =
+    ::testing::AddGlobalTestEnvironment(new V8EvalEnvironment);
 
 }  // namespace
 

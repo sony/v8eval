@@ -1,0 +1,54 @@
+name: test
+
+on:
+  push:
+    branches:
+      - master
+  pull_request:
+    branches:
+      - master
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v7
+      # The V8 checkout and build need more disk than the runner has free.
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          sudo docker image prune --all --force
+          df -h /
+      - name: Build and test in Docker
+        run: docker build --progress=plain .
+
+  macos:
+    # build.sh builds V8 for x64 only.
+    runs-on: macos-15-intel
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: 1.27.4
+      - uses: actions/setup-python@v7
+        with:
+          python-version: 3.15.2
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: 4.0.10
+      - name: Install SWIG and GoogleTest
+        run: |
+          brew update
+          brew install swig googletest
+          swig -version | grep 'SWIG Version 4.5.1'
+          python -m pip install --upgrade pip setuptools
+      - name: Test the C++ library
+        run: ./build.sh test
+      - name: Test the Go binding
+        run: ./go/build.sh test
+      - name: Test the Python binding
+        run: ./python/build.sh test
+      - name: Test the Ruby binding
+        run: ./ruby/build.sh test

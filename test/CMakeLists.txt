@@ -1,39 +1,42 @@
-cmake_minimum_required(VERSION 2.8)
+cmake_minimum_required(VERSION 3.17)
 
 project(v8eval-test)
+
+find_package(GTest REQUIRED)
+find_package(Threads REQUIRED)
 
 add_executable(v8eval-test
     v8eval_test.cxx
 )
 
-set_target_properties(v8eval-test PROPERTIES
-    COMPILE_FLAGS "${v8eval-cflags}"
-)
+# The system GoogleTest is built with exceptions and RTTI, so the test keeps
+# them instead of taking the -fno-exceptions -fno-rtti flags of v8eval.
+target_compile_options(v8eval-test PRIVATE -Wall -Werror -std=c++20)
 
 set(v8eval-linklibs
     v8eval
-    v8_libplatform
-    v8_base
-    v8_libbase
-    v8_libsampler
-    v8_init
-    v8_initializers
-    v8_nosnapshot
-    torque_generated_initializers
-    gtest
-    gtest_main
+    v8_monolith
+    GTest::gtest
+    GTest::gtest_main
+    Threads::Threads
 )
 
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     set(v8eval-linklibs
         ${v8eval-linklibs}
+        atomic
         dl
         rt
-        pthread
-        c++
-        c++abi
     )
 endif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+
+# libv8_monolith.a uses CoreFoundation for the local time zone on macOS.
+if(APPLE)
+    set(v8eval-linklibs
+        ${v8eval-linklibs}
+        "-framework CoreFoundation"
+    )
+endif(APPLE)
 
 target_link_libraries(v8eval-test
     ${v8eval-linklibs}

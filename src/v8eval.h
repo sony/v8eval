@@ -1,6 +1,7 @@
 #ifndef V8EVAL_H_
 #define V8EVAL_H_
 
+#include <memory>
 #include <string>
 
 #include "v8.h"
@@ -66,8 +67,9 @@ class _V8 {
   std::string to_std_string(v8::Local<v8::Value> value);
 
  private:
+  std::unique_ptr<v8::ArrayBuffer::Allocator> allocator_;
   v8::Isolate* isolate_;
-  v8::Persistent<v8::Context> context_;
+  v8::Global<v8::Context> context_;
 };
 
 }  // namespace v8eval

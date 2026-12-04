@@ -119,3 +119,12 @@ func TestHeap(t *testing.T) {
 	}
 	assert.Equal(t, expected, ks)
 }
+
+func TestHeapIgnoresPrototypeSetter(t *testing.T) {
+	v8 := NewV8()
+
+	src := "Object.defineProperty(Object.prototype, 'totalHeapSize', { set() { throw new Error('x'); } }); heap()"
+	var heap map[string]int
+	assert.Equal(t, nil, v8.Eval(src, &heap))
+	assert.Contains(t, heap, "totalHeapSize")
+}

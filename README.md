@@ -6,7 +6,7 @@
 
 Multi-language bindings to JavaScript engine V8.
 
-Currently v8eval provides Go, Python and Ruby bindings to the latest V8 7.1 and supports Linux and Mac OS X.
+Currently v8eval provides Go, Python and Ruby bindings to the latest V8 15.8 and supports Linux and Mac OS X.
 v8eval uses SWIG and can be extended easily for other languages.
 
 ## Pre-installation
@@ -17,7 +17,7 @@ See [Dockerfile](https://github.com/sony/v8eval/blob/master/Dockerfile).
 
 #### Mac
 
-See [.travis.yml](https://github.com/sony/v8eval/blob/master/.travis.yml).
+See [.github/workflows/test.yml](https://github.com/sony/v8eval/blob/master/.github/workflows/test.yml).
 
 ## Installation
 
@@ -25,7 +25,7 @@ The installation takes several tens of minutes due to V8 build.
 
 #### Go
 
-v8eval requires Go 1.10 or later.
+v8eval requires Go 1.27 or later.
 
 ```
 git clone https://github.com/sony/v8eval.git ${GOPATH}/src/github.com/sony/v8eval

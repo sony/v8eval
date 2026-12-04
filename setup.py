@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 
-from distutils.core import setup, Extension
+from setuptools import setup, Extension
 from os import system, environ
 from os.path import abspath, dirname, exists
 from sys import platform
@@ -28,28 +28,25 @@ system('cat ' + py_dir + '/_v8eval.py >> ' + py_v8eval_dir + '/v8eval.py')
 if platform == 'linux' or platform == 'linux2':
     environ['CC'] = v8_dir + '/third_party/llvm-build/Release+Asserts/bin/clang'
     environ['CXX'] = v8_dir + '/third_party/llvm-build/Release+Asserts/bin/clang++'
-    environ['PATH'] = v8_dir + '/third_party/binutils/Linux_x64/Release/bin:' + environ['PATH']
 
 include_dirs = [v8_dir, v8_dir + '/include']
 library_dirs = [v8eval_root + '/build', v8_dir + '/out.gn/x64.release/obj']
-libraries=['v8eval',
-           'v8eval_python',
-           'v8_libplatform',
-           'v8_base',
-           'v8_libbase',
-           'v8_libsampler',
-           'v8_init',
-           'v8_initializers',
-           'v8_nosnapshot',
-           'torque_generated_initializers']
-extra_compile_args=['-O3', '-std=c++14', '-stdlib=libc++']
+libraries = ['v8eval',
+             'v8eval_python',
+             'v8_monolith']
+extra_compile_args = ['-O3', '-std=c++20']
+extra_link_args = []
 
+if platform == 'darwin':
+    extra_compile_args += ['-stdlib=libc++']
+    libraries += ['c++']
+    # libv8_monolith.a uses CoreFoundation for the local time zone.
+    extra_link_args += ['-framework', 'CoreFoundation']
+
+# libv8_monolith.a holds CREL relocations on Linux, which only lld reads.
 if platform == 'linux' or platform == 'linux2':
-    library_dirs += [v8_dir + '/out.gn/x64.release/obj/buildtools/third_party/libc++',
-                     v8_dir + '/out.gn/x64.release/obj/buildtools/third_party/libc++abi']
-    libraries += ['rt', 'c++', 'c++abi']
-    extra_compile_args += ['-isystem' + v8_dir + '/buildtools/third_party/libc++/trunk/include',
-                           '-isystem' + v8_dir + '/buildtools/third_party/libc++abi/trunk/include']
+    libraries += ['atomic', 'dl', 'pthread', 'rt', 'stdc++']
+    extra_link_args += ['-fuse-ld=lld']
 
 v8eval_module = Extension(
     '_v8eval',
@@ -57,7 +54,8 @@ v8eval_module = Extension(
     libraries=libraries,
     include_dirs=include_dirs,
     library_dirs=library_dirs,
-    extra_compile_args=extra_compile_args)
+    extra_compile_args=extra_compile_args,
+    extra_link_args=extra_link_args)
 
 
 # make description
@@ -65,14 +63,13 @@ description = 'Run JavaScript engine V8 in Python'
 long_description = description
 try:
     import pypandoc
-    long_description = pypandoc.convert('README.md', 'rst')
+    long_description = pypandoc.convert_file('README.md', 'rst')
 except ImportError:
     pass
 
 
 # workaround
 system("rm -rf " + v8_dir + "/third_party/perfetto")
-system("mkdir " + v8_dir + "/buildtools/third_party/libc++/trunk/test/std/experimental/filesystem/Inputs/static_test_env/dne")
 
 
 # setup v8eval package
@@ -89,11 +86,8 @@ setup(name='v8eval',
       py_modules=['v8eval'],
       package_dir={'': 'python/v8eval'},
       classifiers=['License :: OSI Approved :: MIT License',
-                   'Programming Language :: Python :: 2.7',
                    'Programming Language :: Python :: 3',
-                   'Programming Language :: Python :: 3.5',
-                   'Programming Language :: Python :: 3.6',
-                   'Programming Language :: Python :: 3.7',
+                   'Programming Language :: Python :: 3.15',
                    'Programming Language :: Python :: Implementation :: CPython',
                    'Operating System :: POSIX :: Linux',
                    'Operating System :: MacOS :: MacOS X',
