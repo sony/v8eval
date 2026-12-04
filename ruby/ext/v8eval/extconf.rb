@@ -44,7 +44,8 @@ $LDFLAGS << ' -lv8eval' +
 $CPPFLAGS << ' -O3 -std=c++20'
 
 if RUBY_PLATFORM =~ /darwin/
-  $LDFLAGS << ' -lc++'
+  # libv8_monolith.a uses CoreFoundation for the local time zone.
+  $LDFLAGS << ' -lc++ -framework CoreFoundation'
   $CPPFLAGS << ' -stdlib=libc++'
 end
 

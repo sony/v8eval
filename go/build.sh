@@ -10,6 +10,12 @@ V8EVAL_LIBRARY_PATH="-L${V8EVAL_ROOT}/build -L${V8_OUT}"
 V8EVAL_LIBRARIES="-lv8eval_go -lv8eval -lv8_monolith"
 if [ `uname` = "Linux" ] ; then
   V8EVAL_LIBRARIES="${V8EVAL_LIBRARIES} -latomic -ldl -lpthread -lrt -fuse-ld=lld"
+  # cgo rejects -fuse-ld=lld in #cgo LDFLAGS unless it is explicitly allowed.
+  export CGO_LDFLAGS_ALLOW='-fuse-ld=lld'
+fi
+# libv8_monolith.a uses CoreFoundation for the local time zone on macOS.
+if [ `uname` = "Darwin" ] ; then
+  V8EVAL_LIBRARIES="${V8EVAL_LIBRARIES} -framework CoreFoundation"
 fi
 
 V8EVAL_CFLAGS="-std=c++20"

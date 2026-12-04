@@ -40,6 +40,8 @@ extra_link_args = []
 if platform == 'darwin':
     extra_compile_args += ['-stdlib=libc++']
     libraries += ['c++']
+    # libv8_monolith.a uses CoreFoundation for the local time zone.
+    extra_link_args += ['-framework', 'CoreFoundation']
 
 # libv8_monolith.a holds CREL relocations on Linux, which only lld reads.
 if platform == 'linux' or platform == 'linux2':

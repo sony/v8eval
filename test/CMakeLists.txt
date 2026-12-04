@@ -30,6 +30,14 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     )
 endif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
 
+# libv8_monolith.a uses CoreFoundation for the local time zone on macOS.
+if(APPLE)
+    set(v8eval-linklibs
+        ${v8eval-linklibs}
+        "-framework CoreFoundation"
+    )
+endif(APPLE)
+
 target_link_libraries(v8eval-test
     ${v8eval-linklibs}
 )
