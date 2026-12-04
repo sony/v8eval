@@ -182,9 +182,12 @@ std::string _V8::call(const std::string& func, const std::string& args) {
   }
 }
 
-static void set_heap_property(v8::Isolate* isolate, v8::Local<v8::Context> context, v8::Local<v8::Object> obj, const char* name, double value) {
+// CreateDataProperty defines an own property without running setters that
+// script code may have installed on Object.prototype. A failure leaves a
+// pending exception, so it is reported to the caller instead of aborting.
+static bool set_heap_property(v8::Isolate* isolate, v8::Local<v8::Context> context, v8::Local<v8::Object> obj, const char* name, double value) {
   v8::Local<v8::String> key = v8::String::NewFromUtf8(isolate, name, v8::NewStringType::kNormal).ToLocalChecked();
-  obj->Set(context, key, v8::Number::New(isolate, value)).Check();
+  return obj->CreateDataProperty(context, key, v8::Number::New(isolate, value)).FromMaybe(false);
 }
 
 void Heap(const v8::FunctionCallbackInfo<v8::Value>& args) {
@@ -195,15 +198,17 @@ void Heap(const v8::FunctionCallbackInfo<v8::Value>& args) {
   isolate->GetHeapStatistics(&s);
 
   v8::Local<v8::Object> obj = v8::Object::New(isolate);
-  set_heap_property(isolate, context, obj, "totalHeapSize", s.total_heap_size());
-  set_heap_property(isolate, context, obj, "totalHeapSizeExecutable", s.total_heap_size_executable());
-  set_heap_property(isolate, context, obj, "totalPhysicalSize", s.total_physical_size());
-  set_heap_property(isolate, context, obj, "totalAvailableSize", s.total_available_size());
-  set_heap_property(isolate, context, obj, "usedHeapSize", s.used_heap_size());
-  set_heap_property(isolate, context, obj, "heapSizeLimit", s.heap_size_limit());
-  set_heap_property(isolate, context, obj, "mallocedMemory", s.malloced_memory());
-  set_heap_property(isolate, context, obj, "peakMallocedMemory", s.peak_malloced_memory());
-  set_heap_property(isolate, context, obj, "doesZapGarbage", s.does_zap_garbage());
+  if (!set_heap_property(isolate, context, obj, "totalHeapSize", s.total_heap_size()) ||
+      !set_heap_property(isolate, context, obj, "totalHeapSizeExecutable", s.total_heap_size_executable()) ||
+      !set_heap_property(isolate, context, obj, "totalPhysicalSize", s.total_physical_size()) ||
+      !set_heap_property(isolate, context, obj, "totalAvailableSize", s.total_available_size()) ||
+      !set_heap_property(isolate, context, obj, "usedHeapSize", s.used_heap_size()) ||
+      !set_heap_property(isolate, context, obj, "heapSizeLimit", s.heap_size_limit()) ||
+      !set_heap_property(isolate, context, obj, "mallocedMemory", s.malloced_memory()) ||
+      !set_heap_property(isolate, context, obj, "peakMallocedMemory", s.peak_malloced_memory()) ||
+      !set_heap_property(isolate, context, obj, "doesZapGarbage", s.does_zap_garbage())) {
+    return;
+  }
 
   args.GetReturnValue().Set(obj);
 }
